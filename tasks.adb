@@ -7,441 +7,331 @@ with Webots_API;     use Webots_API;
 
 package body Tasks is
 
-   -- DATA TYPES
+   --  EVENT DEFINITIONS
 
-   type Motor_Command is record
-      Left_Speed  : Integer;
-      Right_Speed : Integer;
-   end record;
+   type EventID is
+     (Up_Pressed,
+      Up_Released,
+      Down_Pressed,
+      Down_Released,
+      Left_Pressed,
+      Left_Released,
+      Right_Pressed,
+      Right_Released,
+      Black_Line_Detected,
+      White_Line_Detected,
+      Shutdown);
 
-   type Ground_Values is record
-      Left_Value   : Integer;
-      Center_Value : Integer;
-      Right_Value  : Integer;
-   end record;
+   --  PROTECTED EVENT OBJECT
 
-   -- PROTECTED OBJECT FOR COMMUNICATION
-
-   protected SharedData is
-
-      procedure Set_Line_Command
-        (Left_Speed, Right_Speed : Integer);
-
-      procedure Set_Ground_Values
-        (Left_Value, Center_Value, Right_Value : Integer);
-
-      procedure Set_Distance_Value (Value : Integer);
-
-      procedure Set_Speed_Factor (Value : Integer);
-
-      function Get_Line_Command return Motor_Command;
-
-      function Get_Ground_Values return Ground_Values;
-
-      function Get_Distance_Value return Integer;
-
-      function Get_Speed_Factor return Integer;
-
+   protected Event is
+      entry Wait (ID : out EventID);
+      procedure Signal (ID : in EventID);
    private
-
       pragma Priority (System.Priority'Last - 1);
 
-      Stored_Line_Command : Motor_Command :=
-        (Left_Speed => 0, Right_Speed => 0);
+      Current_ID : EventID := Shutdown;
+      Signalled  : Boolean := False;
+   end Event;
 
-      Stored_Ground_Values : Ground_Values :=
-        (Left_Value => 0,
-         Center_Value => 0,
-         Right_Value => 0);
+   protected body Event is
 
-      Stored_Distance : Integer := 0;
-
-      -- 1000 means normal speed.
-      -- 0 means stopped.
-      Stored_Speed_Factor : Integer := 1000;
-
-   end SharedData;
-
-
-   protected body SharedData is
-
-      procedure Set_Line_Command
-        (Left_Speed, Right_Speed : Integer) is
+      entry Wait (ID : out EventID) when Signalled is
       begin
-         Stored_Line_Command :=
-           (Left_Speed => Left_Speed,
-            Right_Speed => Right_Speed);
-      end Set_Line_Command;
+         ID := Current_ID;
+         Signalled := False;
+      end Wait;
 
-
-      procedure Set_Ground_Values
-        (Left_Value, Center_Value, Right_Value : Integer) is
+      procedure Signal (ID : in EventID) is
       begin
-         Stored_Ground_Values :=
-           (Left_Value => Left_Value,
-            Center_Value => Center_Value,
-            Right_Value => Right_Value);
-      end Set_Ground_Values;
+         Current_ID := ID;
+         Signalled := True;
+      end Signal;
 
+   end Event;
 
-      procedure Set_Distance_Value (Value : Integer) is
-      begin
-         Stored_Distance := Value;
-      end Set_Distance_Value;
+   --  TASK DECLARATIONS
 
-
-      procedure Set_Speed_Factor (Value : Integer) is
-      begin
-         if Value < 0 then
-            Stored_Speed_Factor := 0;
-
-         elsif Value > 1000 then
-            Stored_Speed_Factor := 1000;
-
-         else
-            Stored_Speed_Factor := Value;
-         end if;
-      end Set_Speed_Factor;
-
-
-      function Get_Line_Command return Motor_Command is
-      begin
-         return Stored_Line_Command;
-      end Get_Line_Command;
-
-
-      function Get_Ground_Values return Ground_Values is
-      begin
-         return Stored_Ground_Values;
-      end Get_Ground_Values;
-
-
-      function Get_Distance_Value return Integer is
-      begin
-         return Stored_Distance;
-      end Get_Distance_Value;
-
-
-      function Get_Speed_Factor return Integer is
-      begin
-         return Stored_Speed_Factor;
-      end Get_Speed_Factor;
-
-   end SharedData;
-
-   -- TASK DECLARATIONS AND PRIORITIES
+   task EventDispatcherTask is
+      pragma Priority (System.Priority'Last - 2);
+   end EventDispatcherTask;
 
    task MotorControlTask is
       pragma Priority (System.Priority'Last - 1);
    end MotorControlTask;
 
+   --  TASK 1: EVENT DISPATCHER
 
-   task LineFollowingTask is
-      pragma Priority (System.Priority'Last - 2);
-   end LineFollowingTask;
-
-
-   task DistanceTask is
-      pragma Priority (System.Priority'Last - 2);
-   end DistanceTask;
-
-
-   task DisplayTask is
-      pragma Priority (System.Priority'First + 1);
-   end DisplayTask;
-
-
-   -- TASK 1: LINE FOLLOWING
-
-   task body LineFollowingTask is
+   task body EventDispatcherTask is
 
       Line_Threshold : constant Integer := 574;
 
-      Base_Speed : constant Integer := 280;
+      Previous_Black : Boolean := False;
 
-      Turn_Speed : constant Integer := 160;
+      Previous_Up    : Boolean := False;
+      Previous_Down  : Boolean := False;
+      Previous_Left  : Boolean := False;
+      Previous_Right : Boolean := False;
 
-      Search_Speed : constant Integer := 120;
+      Current_Black : Boolean;
+      Current_Up    : Boolean;
+      Current_Down  : Boolean;
+      Current_Left  : Boolean;
+      Current_Right : Boolean;
 
-      Left_Value   : Integer;
-      Center_Value : Integer;
-      Right_Value  : Integer;
-
-      Left_Black   : Boolean;
-      Center_Black : Boolean;
-      Right_Black  : Boolean;
-
-      -- -1 = last detected direction was left
-      --  1 = last detected direction was right
-      --  0 = no previous direction
-      Last_Direction : Integer := 0;
-
-      Command_Left  : Integer;
-      Command_Right : Integer;
-
-      Next_Release : Time := Clock;
+      Next_Sample : Time := Clock;
 
    begin
 
-      Put_Line ("Line Following Task started.");
+      Put_Line ("Event Dispatcher started.");
 
       loop
 
          exit when simulation_stopped;
 
-         -- Read the three ground-facing sensors.
-         Left_Value   := read_light_sensor(LS1);
-         Center_Value := read_light_sensor(LS2);
-         Right_Value  := read_light_sensor(LS3);
+         -- Read current ground sensor state.
+         Current_Black :=
+           read_light_sensor(LS2) < Line_Threshold;
 
-         -- Determine whether each sensor sees black.
-         Left_Black   := Left_Value < Line_Threshold;
-         Center_Black := Center_Value < Line_Threshold;
-         Right_Black  := Right_Value < Line_Threshold;
+         -- Read current keyboard state.
+         Current_Up    := button_pressed(UpButton);
+         Current_Down  := button_pressed(DownButton);
+         Current_Left  := button_pressed(LeftButton);
+         Current_Right := button_pressed(RightButton);
 
-         -- Save readings for DisplayTask.
-         SharedData.Set_Ground_Values
-           (Left_Value, Center_Value, Right_Value);
+         -- Only generate an event when a state changes.
+         -- Give line detection first priority.
 
-         -- Calculate steering command.
+         if Current_Black /= Previous_Black then
 
-         if Left_Black and not Right_Black then
-
-            -- Line is detected towards the left.
-            Command_Left  := Turn_Speed;
-            Command_Right := Base_Speed;
-
-            Last_Direction := -1;
-
-
-         elsif Right_Black and not Left_Black then
-
-            -- Line is detected towards the right.
-            Command_Left  := Base_Speed;
-            Command_Right := Turn_Speed;
-
-            Last_Direction := 1;
-
-
-         elsif Center_Black or
-               (Left_Black and Right_Black) then
-
-            -- Line is centred or all sensors detect black.
-            Command_Left  := Base_Speed;
-            Command_Right := Base_Speed;
-
-
-         else
-
-            -- No sensor currently sees black.
-            -- Search in the last known direction.
-
-            if Last_Direction = -1 then
-
-               Command_Left  := Search_Speed;
-               Command_Right := Base_Speed;
-
-            elsif Last_Direction = 1 then
-
-               Command_Left  := Base_Speed;
-               Command_Right := Search_Speed;
-
+            if Current_Black then
+               Event.Signal(Black_Line_Detected);
             else
+               Event.Signal(White_Line_Detected);
+            end if;
 
-               Command_Left  := Base_Speed;
-               Command_Right := Base_Speed;
+            Previous_Black := Current_Black;
 
+         elsif Current_Up /= Previous_Up then
+
+            Previous_Up := Current_Up;
+
+            if Current_Up then
+               Event.Signal(Up_Pressed);
+            else
+               Event.Signal(Up_Released);
+            end if;
+
+         elsif Current_Down /= Previous_Down then
+
+            Previous_Down := Current_Down;
+
+            if Current_Down then
+               Event.Signal(Down_Pressed);
+            else
+               Event.Signal(Down_Released);
+            end if;
+
+         elsif Current_Left /= Previous_Left then
+
+            Previous_Left := Current_Left;
+
+            if Current_Left then
+               Event.Signal(Left_Pressed);
+            else
+               Event.Signal(Left_Released);
+            end if;
+
+         elsif Current_Right /= Previous_Right then
+
+            Previous_Right := Current_Right;
+
+            if Current_Right then
+               Event.Signal(Right_Pressed);
+            else
+               Event.Signal(Right_Released);
             end if;
 
          end if;
 
-         -- Send steering information to MotorControlTask.
-         SharedData.Set_Line_Command
-           (Command_Left, Command_Right);
-
-         -- Execute periodically every 20 ms.
-         Next_Release :=
-           Next_Release + Milliseconds(20);
-
-         delay until Next_Release;
+         -- Poll approximately every 10 milliseconds.
+         Next_Sample := Next_Sample + Milliseconds(10);
+         delay until Next_Sample;
 
       end loop;
 
-      Put_Line ("Line Following Task stopped.");
+      -- Notify the motor task when simulation stops.
+      Event.Signal(Shutdown);
 
-   end LineFollowingTask;
+      Put_Line ("Event Dispatcher stopped.");
 
-   -- TASK 2: DISTANCE SENSOR
-
-   task body DistanceTask is
-
-      Distance_Value : Integer;
-
-      Next_Release : Time := Clock;
-
-   begin
-
-      Put_Line ("Distance Task started.");
-
-      loop
-
-         exit when simulation_stopped;
-
-         -- Read the available proximity sensor.
-         Distance_Value := read_distance_sensor;
-
-         -- Store the reading for DisplayTask.
-         SharedData.Set_Distance_Value(Distance_Value);
-
-         
--- Convert proximity reading into a speed factor.
--- A larger reading indicates a closer obstacle.
-
-if Distance_Value <= 100 then
-
-   -- No obstacle nearby: normal speed.
-   SharedData.Set_Speed_Factor(1000);
-
-elsif Distance_Value >= 300 then
-
-   -- Obstacle is very close: stop.
-   SharedData.Set_Speed_Factor(0);
-
-else
-
-   -- Gradually reduce speed as the obstacle approaches.
-   declare
-      New_Speed_Factor : Integer;
-   begin
-
-      New_Speed_Factor :=
-        1000 - ((Distance_Value - 100) * 5);
-
-      SharedData.Set_Speed_Factor(New_Speed_Factor);
-
-   end;
-
-end if;
+   end EventDispatcherTask;
 
 
-         -- Execute periodically every 50 ms.
-         Next_Release :=
-           Next_Release + Milliseconds(50);
-
-         delay until Next_Release;
-
-      end loop;
-
-      Put_Line ("Distance Task stopped.");
-
-   end DistanceTask;
-
-   -- TASK 3: MOTOR CONTROL
+   --  TASK 2: MOTOR CONTROLLER
 
    task body MotorControlTask is
 
-      Command : Motor_Command;
+      type DriveMode is
+        (Stopped,
+         Forward,
+         Backward,
+         Turn_Left,
+         Turn_Right);
 
-      Speed_Factor : Integer;
+      Received_Event : EventID;
 
-      Left_Output  : Integer;
-      Right_Output : Integer;
+      Current_Mode : DriveMode := Stopped;
 
-      Next_Release : Time := Clock;
+      On_Black_Line : Boolean := False;
+
+      procedure Stop_Motors is
+      begin
+         set_motor_speed(LeftMotor, 0);
+         set_motor_speed(RightMotor, 0);
+      end Stop_Motors;
 
    begin
 
-      Put_Line ("Motor Control Task started.");
+      Put_Line ("Motor Control started.");
 
       loop
 
-         exit when simulation_stopped;
+         -- Wait until the dispatcher sends an event.
+         Event.Wait(Received_Event);
 
-         -- Retrieve the latest line-following command.
-         Command := SharedData.Get_Line_Command;
+         case Received_Event is
 
-         -- Retrieve the permitted speed factor.
-         Speed_Factor := SharedData.Get_Speed_Factor;
+            when Up_Pressed =>
 
-         -- Combine steering and speed restriction.
-         Left_Output :=
-           (Command.Left_Speed * Speed_Factor) / 1000;
+               if not On_Black_Line then
 
-         Right_Output :=
-           (Command.Right_Speed * Speed_Factor) / 1000;
+                  Current_Mode := Forward;
 
-         -- Apply motor commands.
-         set_motor_speed(LeftMotor, Left_Output);
+                  set_motor_speed(LeftMotor, 250);
+                  set_motor_speed(RightMotor, 250);
 
-         set_motor_speed(RightMotor, Right_Output);
+                  Put_Line ("Moving forward.");
 
-         -- Execute periodically every 10 ms.
-         Next_Release :=
-           Next_Release + Milliseconds(10);
+               end if;
 
-         delay until Next_Release;
+
+            when Up_Released =>
+
+               if Current_Mode = Forward then
+                  Current_Mode := Stopped;
+                  Stop_Motors;
+                  Put_Line ("Stopped.");
+               end if;
+
+
+            when Down_Pressed =>
+
+               if not On_Black_Line then
+
+                  Current_Mode := Backward;
+
+                  set_motor_speed(LeftMotor, -250);
+                  set_motor_speed(RightMotor, -250);
+
+                  Put_Line ("Moving backward.");
+
+               end if;
+
+
+            when Down_Released =>
+
+               if Current_Mode = Backward then
+                  Current_Mode := Stopped;
+                  Stop_Motors;
+                  Put_Line ("Stopped.");
+               end if;
+
+
+            when Left_Pressed =>
+
+               if not On_Black_Line then
+
+                  Current_Mode := Turn_Left;
+
+                  set_motor_speed(LeftMotor, -180);
+                  set_motor_speed(RightMotor, 180);
+
+                  Put_Line ("Turning left.");
+
+               end if;
+
+
+            when Left_Released =>
+
+               if Current_Mode = Turn_Left then
+                  Current_Mode := Stopped;
+                  Stop_Motors;
+                  Put_Line ("Stopped.");
+               end if;
+
+
+            when Right_Pressed =>
+
+               if not On_Black_Line then
+
+                  Current_Mode := Turn_Right;
+
+                  set_motor_speed(LeftMotor, 180);
+                  set_motor_speed(RightMotor, -180);
+
+                  Put_Line ("Turning right.");
+
+               end if;
+
+
+            when Right_Released =>
+
+               if Current_Mode = Turn_Right then
+                  Current_Mode := Stopped;
+                  Stop_Motors;
+                  Put_Line ("Stopped.");
+               end if;
+
+
+            when Black_Line_Detected =>
+
+               On_Black_Line := True;
+               Current_Mode := Stopped;
+
+               Stop_Motors;
+
+               Put_Line ("BLACK LINE DETECTED!");
+               Put_Line ("Robot stopped for safety.");
+
+
+            when White_Line_Detected =>
+
+               On_Black_Line := False;
+               Current_Mode := Stopped;
+
+               Stop_Motors;
+
+               Put_Line ("White surface detected.");
+               Put_Line ("Press a direction key to move again.");
+
+
+            when Shutdown =>
+
+               Stop_Motors;
+
+               Put_Line ("Motor Control stopped.");
+
+               exit;
+
+         end case;
 
       end loop;
-
-      -- Stop motors when simulation stops.
-      set_motor_speed(LeftMotor, 0);
-      set_motor_speed(RightMotor, 0);
-
-      Put_Line ("Motor Control Task stopped.");
 
    end MotorControlTask;
 
 
-   -- TASK 4: DISPLAY
-
-   task body DisplayTask is
-
-      Ground : Ground_Values;
-
-      Distance_Value : Integer;
-
-      Speed_Factor : Integer;
-
-      Next_Release : Time := Clock;
-
-   begin
-
-      Put_Line ("Display Task started.");
-
-      loop
-
-         exit when simulation_stopped;
-
-         -- Read the latest shared sensor values.
-         Ground := SharedData.Get_Ground_Values;
-
-         Distance_Value :=
-           SharedData.Get_Distance_Value;
-
-         Speed_Factor :=
-           SharedData.Get_Speed_Factor;
-
-         -- Display current readings.
-         Put_Line
-           ("LS1 =" & Integer'Image(Ground.Left_Value) &
-            " | LS2 =" & Integer'Image(Ground.Center_Value) &
-            " | LS3 =" & Integer'Image(Ground.Right_Value) &
-            " | Distance =" & Integer'Image(Distance_Value) &
-            " | Speed Factor =" & Integer'Image(Speed_Factor));
-
-         -- Display every 250 ms.
-         Next_Release :=
-           Next_Release + Milliseconds(250);
-
-         delay until Next_Release;
-
-      end loop;
-
-      Put_Line ("Display Task stopped.");
-
-   end DisplayTask;
-
-   -- BACKGROUND PROCEDURE
+   --  BACKGROUND PROCEDURE
 
    procedure Background is
    begin
@@ -451,6 +341,5 @@ end if;
       end loop;
 
    end Background;
-
 
 end Tasks;
