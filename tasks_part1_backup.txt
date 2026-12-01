@@ -1,0 +1,55 @@
+
+with Ada.Text_IO;    use Ada.Text_IO;
+with Ada.Real_Time;  use Ada.Real_Time;
+with System;
+
+with Webots_API;     use Webots_API;
+
+package body Tasks is
+
+   task HelloworldTask;
+
+   task body HelloworldTask is
+      Next_Time   : Time := Clock;
+      Light_Value : Integer;
+   begin
+      Put_Line("Hello Webots! Ada controller started.");
+
+      -- Allow the Webots connection to initialise.
+      delay 0.1;
+
+      loop
+         exit when simulation_stopped;
+
+         -- Move both wheels forward.
+         set_motor_speed(LeftMotor, 200);
+         set_motor_speed(RightMotor, 200);
+
+         -- Read the middle ground-facing light sensor.
+         Light_Value := read_light_sensor(LS2);
+
+         -- Display the sensor reading.
+         Put_Line("LS2 = " & Integer'Image(Light_Value));
+
+         -- Execute periodically every 100 ms.
+         Next_Time := Next_Time + Period_Display;
+         delay until Next_Time;
+      end loop;
+
+      -- Stop the robot when the simulation stops.
+      set_motor_speed(LeftMotor, 0);
+      set_motor_speed(RightMotor, 0);
+
+      Put_Line("Hello Webots task stopped.");
+
+   end HelloworldTask;
+
+
+   procedure Background is
+   begin
+      while not simulation_stopped loop
+         delay 0.25;
+      end loop;
+   end Background;
+
+end Tasks;
