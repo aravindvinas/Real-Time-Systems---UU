@@ -1,0 +1,45 @@
+! ex3_5.fps - Assignment 3.5, immediate inheritance, B computed by FpsCalc
+
+system ex35 {
+
+   declarations {
+      indexed C, T, D, R;
+      blocking B;
+      priority P;
+      tasks t1, t2, t3, t4;
+   }
+
+   semaphores {
+      semaphore(S1, t2, 1);
+      semaphore(S1, t4, 2);
+      semaphore(S2, t2, 1);
+      semaphore(S2, t3, 5);
+   }
+
+   initialise {
+      T[t1] = 10;
+      T[t2] = 20;
+      T[t3] = 40;
+      T[t4] = 100;
+
+      C[t1] = 2;
+      C[t2] = 3;
+      C[t3] = 10;
+      C[t4] = 4;
+
+      D[t1] = 5;
+      D[t2] = 12;
+      D[t3] = 40;
+      D[t4] = 50;
+
+      P[t1] = 1;
+      P[t2] = 2;
+      P[t3] = 3;
+      P[t4] = 4;
+
+   }
+
+   formulas {
+      R[i] = C[i] + B[i] + sigma(hp, ceiling(R[i] / T[j]) * C[j]);
+   }
+}

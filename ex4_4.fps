@@ -1,0 +1,29 @@
+! ex4_4.fps - Assignment 4.4, no jitter
+
+system ex44 {
+
+   declarations {
+      indexed C, T, D, R;
+      priority P;
+      tasks tA, tB;
+   }
+
+   initialise {
+      T[tA] = 20;
+      T[tB] = 50;
+
+      C[tA] = 5;
+      C[tB] = 30;
+
+      D[tA] = 10;
+      D[tB] = 50;
+
+      P[tA] = 1;
+      P[tB] = 2;
+
+   }
+
+   formulas {
+      R[i] = C[i] + sigma(hp, ceiling(R[i] / T[j]) * C[j]);
+   }
+}

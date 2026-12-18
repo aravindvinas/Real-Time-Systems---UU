@@ -1,0 +1,42 @@
+! ex3_4.fps - Assignment 3.4, priority inheritance, B entered by hand
+
+system ex34 {
+
+   declarations {
+      indexed C, T, D, R, B;
+      priority P;
+      tasks t1, t2, t3, t4;
+   }
+
+   initialise {
+      T[t1] = 10;
+      T[t2] = 20;
+      T[t3] = 40;
+      T[t4] = 100;
+
+      C[t1] = 2;
+      C[t2] = 3;
+      C[t3] = 10;
+      C[t4] = 4;
+
+      D[t1] = 5;
+      D[t2] = 12;
+      D[t3] = 40;
+      D[t4] = 50;
+
+      P[t1] = 1;
+      P[t2] = 2;
+      P[t3] = 3;
+      P[t4] = 4;
+
+      B[t1] = 0;
+      B[t2] = 7;
+      B[t3] = 2;
+      B[t4] = 0;
+
+   }
+
+   formulas {
+      R[i] = C[i] + B[i] + sigma(hp, ceiling(R[i] / T[j]) * C[j]);
+   }
+}
