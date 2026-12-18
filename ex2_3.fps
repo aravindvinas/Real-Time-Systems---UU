@@ -1,0 +1,18 @@
+! ex2_3.fps - Assignment 2.3, t2 and t3 share priority 2 (FIFO)
+
+system ex23 {
+   declarations {
+      indexed C, T, D, R;
+      priority P;
+      tasks t1, t2, t3, t4;
+   }
+   initialise {
+      T[t1] = 20;  C[t1] = 2;  D[t1] = 6;   P[t1] = 1;
+      T[t2] = 7;   C[t2] = 3;  D[t2] = 7;   P[t2] = 2;
+      T[t3] = 14;  C[t3] = 5;  D[t3] = 13;  P[t3] = 2;
+      T[t4] = 100; C[t4] = 4;  D[t4] = 60;  P[t4] = 3;
+   }
+   formulas {
+      R[i] = sigma(ep, C[j]) + sigma(hp, ceiling(R[i] / T[j]) * C[j]);
+   }
+}
