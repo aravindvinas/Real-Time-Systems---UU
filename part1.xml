@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>// Place global declarations here.
+int i = 0;</declaration>
+	<template>
+		<name x="5" y="5">P</name>
+		<declaration>// Place local declarations here.
+</declaration>
+		<location id="id0" x="0" y="0">
+		</location>
+		<location id="id1" x="0" y="93">
+		</location>
+		<init ref="id0"/>
+		<transition id="id2">
+			<source ref="id1"/>
+			<target ref="id0"/>
+			<label kind="assignment" x="18" y="93">i--</label>
+			<nail x="119" y="93"/>
+			<nail x="119" y="-8"/>
+		</transition>
+		<transition id="id3">
+			<source ref="id0"/>
+			<target ref="id1"/>
+			<label kind="guard" x="0" y="12">i&gt;0</label>
+		</transition>
+	</template>
+	<template>
+		<name>Q</name>
+		<location id="id4" x="0" y="0">
+		</location>
+		<location id="id5" x="0" y="93">
+		</location>
+		<init ref="id4"/>
+		<transition id="id6">
+			<source ref="id5"/>
+			<target ref="id4"/>
+			<label kind="assignment" x="18" y="93">i:=0</label>
+			<nail x="136" y="93"/>
+			<nail x="136" y="0"/>
+		</transition>
+		<transition id="id7">
+			<source ref="id4"/>
+			<target ref="id5"/>
+			<label kind="guard" x="0" y="12">i==100</label>
+		</transition>
+	</template>
+	<template>
+		<name>R</name>
+		<location id="id8" x="0" y="0">
+		</location>
+		<location id="id9" x="0" y="110">
+		</location>
+		<init ref="id8"/>
+		<transition id="id10">
+			<source ref="id9"/>
+			<target ref="id8"/>
+			<label kind="assignment" x="18" y="110">i++</label>
+			<nail x="195" y="110"/>
+			<nail x="195" y="0"/>
+		</transition>
+		<transition id="id11">
+			<source ref="id8"/>
+			<target ref="id9"/>
+			<label kind="guard" x="0" y="21">i&lt;100</label>
+		</transition>
+	</template>
+	<system>system P,Q,R;</system>
+	<queries>
+		<query>
+			<formula>E&lt;&gt; i &gt; 200</formula>
+			<comment/>
+			<result outcome="failure" type="quality" timestamp="2026-12-30 11:42:53 +0100">
+			</result>
+		</query>
+		<query>
+			<formula>A[] i&lt;=100</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2026-12-30 11:47:44 +0100">
+			</result>
+		</query>
+		<query>
+			<formula>A[] i&lt;100</formula>
+			<comment/>
+			<result outcome="failure" type="quality" timestamp="2026-12-30 11:48:10 +0100">
+			</result>
+		</query>
+		<query>
+			<formula>E[] i&lt;=42</formula>
+			<comment/>
+			<result outcome="success" type="quality" timestamp="2026-12-30 11:49:19 +0100">
+			</result>
+		</query>
+		<query>
+			<formula>A[] i&gt;=0</formula>
+			<comment/>
+			<result outcome="failure" type="quality" timestamp="2026-12-30 11:51:02 +0100">
+			</result>
+		</query>
+	</queries>
+</nta>
