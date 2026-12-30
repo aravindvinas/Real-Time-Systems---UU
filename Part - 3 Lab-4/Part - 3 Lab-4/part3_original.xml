@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<nta>
+	<declaration>chan put, get, buffer_finish, producer_finish;</declaration>
+	<template>
+		<name>Producer</name>
+		<declaration>clock x;</declaration>
+		<location id="Producer0" x="0" y="0">
+			<name x="-20" y="-32">delaying</name>
+			<label kind="invariant" x="-20" y="16">x &lt;= 3</label>
+		</location>
+		<location id="Producer1" x="272" y="0">
+			<name x="252" y="-32">waitput</name>
+		</location>
+		<location id="Producer2" x="544" y="0">
+			<name x="524" y="-32">sent</name>
+		</location>
+		<location id="Producer3" x="0" y="238">
+			<name x="-20" y="206">done</name>
+		</location>
+		<init ref="Producer0"/>
+		<transition>
+			<source ref="Producer0"/>
+			<target ref="Producer1"/>
+		</transition>
+		<transition>
+			<source ref="Producer1"/>
+			<target ref="Producer2"/>
+			<label kind="synchronisation" x="416" y="4">put!</label>
+		</transition>
+		<transition>
+			<source ref="Producer2"/>
+			<target ref="Producer0"/>
+			<label kind="assignment" x="552" y="-115">x := 0</label>
+			<nail x="544" y="-119"/>
+			<nail x="0" y="-119"/>
+		</transition>
+		<transition>
+			<source ref="Producer0"/>
+			<target ref="Producer3"/>
+			<label kind="synchronisation" x="8" y="123">producer_finish?</label>
+		</transition>
+	</template>
+	<template>
+		<name>Buffer</name>
+		<declaration>int[0,3] items = 0;</declaration>
+		<location id="Buffer0" x="0" y="0">
+			<name x="-20" y="-32">ready</name>
+		</location>
+		<location id="Buffer1" x="-272" y="0">
+			<name x="-292" y="-32">got_get</name>
+		</location>
+		<location id="Buffer2" x="272" y="0">
+			<name x="252" y="-32">got_put</name>
+		</location>
+		<location id="Buffer3" x="0" y="136">
+			<name x="-20" y="104">breaking</name>
+		</location>
+		<location id="Buffer4" x="0" y="272">
+			<name x="-20" y="240">done</name>
+		</location>
+		<init ref="Buffer0"/>
+		<transition>
+			<source ref="Buffer0"/>
+			<target ref="Buffer1"/>
+			<label kind="guard" x="-128" y="-64">items &gt; 0</label>
+			<label kind="synchronisation" x="-128" y="-46">get?</label>
+			<nail x="-136" y="-68"/>
+		</transition>
+		<transition>
+			<source ref="Buffer1"/>
+			<target ref="Buffer0"/>
+			<label kind="assignment" x="-128" y="72">items--</label>
+			<nail x="-136" y="68"/>
+		</transition>
+		<transition>
+			<source ref="Buffer0"/>
+			<target ref="Buffer2"/>
+			<label kind="guard" x="144" y="-64">items &lt; 3</label>
+			<label kind="synchronisation" x="144" y="-46">put?</label>
+			<nail x="136" y="-68"/>
+		</transition>
+		<transition>
+			<source ref="Buffer2"/>
+			<target ref="Buffer0"/>
+			<label kind="assignment" x="144" y="72">items++</label>
+			<nail x="136" y="68"/>
+		</transition>
+		<transition>
+			<source ref="Buffer0"/>
+			<target ref="Buffer3"/>
+			<label kind="synchronisation" x="8" y="72">buffer_finish?</label>
+		</transition>
+		<transition>
+			<source ref="Buffer3"/>
+			<target ref="Buffer4"/>
+		</transition>
+	</template>
+	<template>
+		<name>Consumer</name>
+		<declaration>clock y;
+int total = 0;</declaration>
+		<location id="Consumer0" x="0" y="0">
+			<name x="-20" y="-32">delaying</name>
+			<label kind="invariant" x="-20" y="16">y &lt;= 3</label>
+		</location>
+		<location id="Consumer1" x="204" y="0">
+			<name x="184" y="-32">check</name>
+		</location>
+		<location id="Consumer2" x="408" y="0">
+			<name x="388" y="-32">waitget</name>
+		</location>
+		<location id="Consumer3" x="408" y="136">
+			<name x="388" y="104">add</name>
+		</location>
+		<location id="Consumer4" x="204" y="136">
+			<name x="184" y="104">breaking</name>
+		</location>
+		<location id="Consumer5" x="204" y="272">
+			<name x="184" y="240">finish_buffer</name>
+		</location>
+		<location id="Consumer6" x="204" y="408">
+			<name x="184" y="376">finish_producer</name>
+		</location>
+		<location id="Consumer7" x="204" y="544">
+			<name x="184" y="512">done</name>
+		</location>
+		<init ref="Consumer0"/>
+		<transition>
+			<source ref="Consumer0"/>
+			<target ref="Consumer1"/>
+		</transition>
+		<transition>
+			<source ref="Consumer1"/>
+			<target ref="Consumer2"/>
+			<label kind="guard" x="314" y="4">total &lt; 100</label>
+		</transition>
+		<transition>
+			<source ref="Consumer2"/>
+			<target ref="Consumer3"/>
+			<label kind="synchronisation" x="416" y="72">get!</label>
+		</transition>
+		<transition>
+			<source ref="Consumer3"/>
+			<target ref="Consumer0"/>
+			<label kind="assignment" x="416" y="208">total += 20, y := 0</label>
+			<nail x="408" y="204"/>
+			<nail x="0" y="204"/>
+		</transition>
+		<transition>
+			<source ref="Consumer1"/>
+			<target ref="Consumer4"/>
+			<label kind="guard" x="212" y="72">total &gt;= 100</label>
+		</transition>
+		<transition>
+			<source ref="Consumer4"/>
+			<target ref="Consumer5"/>
+		</transition>
+		<transition>
+			<source ref="Consumer5"/>
+			<target ref="Consumer6"/>
+			<label kind="synchronisation" x="212" y="344">buffer_finish!</label>
+		</transition>
+		<transition>
+			<source ref="Consumer6"/>
+			<target ref="Consumer7"/>
+			<label kind="synchronisation" x="212" y="480">producer_finish!</label>
+		</transition>
+	</template>
+	<system>system Producer, Buffer, Consumer;</system>
+	<queries>
+		<query>
+			<formula>A[] deadlock imply (Producer.done and Buffer.done and Consumer.done)</formula>
+			<comment>No deadlock except normal termination</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; (Producer.done and Buffer.done and Consumer.done)</formula>
+			<comment>Normal termination is reachable</comment>
+		</query>
+	</queries>
+</nta>
